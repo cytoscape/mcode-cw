@@ -25,7 +25,7 @@
   ],
   "cyweb": {
     "id": "mcode",
-    "displayName": "MCODE Web",
+    "displayName": "MCODE",
     "port": 6600
   },
   "scripts": {
