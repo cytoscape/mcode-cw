@@ -19,6 +19,7 @@ import { useVisualStyleApi } from 'cyweb/VisualStyleApi'
 import { useWorkspaceApi } from 'cyweb/WorkspaceApi'
 
 import { applyClusterLayoutToResult } from '../layout/mcodeClusterLayout'
+import { ensureOwnStyle, matchSourceStyle } from './hostStyles'
 import { buildMcodeResultsText, ClusterExportRow, mcodeColumnName } from './mcodeExport'
 import { MCODECluster, MCODEResult } from './mcodeTypes'
 
@@ -82,6 +83,9 @@ export function useMcodeResultActions(
     const warnOnFail = (label: string, result: ApiResult): void => {
       if (!result.success) console.warn(`MCODE style: failed to ${label}:`, result.error.message)
     }
+
+    // Hosts with shared styles would restyle every network using this one's style.
+    if (!ensureOwnStyle(visualStyleApi, networkId)) return
 
     // Default node size (remove any previous mapping).
     // warnOnFail('remove node size width mapping', visualStyleApi.removeMapping(networkId, 'nodeWidth'))
@@ -153,27 +157,7 @@ export function useMcodeResultActions(
     }
     const clusterNetworkId = created.data.networkId
 
-    // The new network starts with a default style; copy the source network's
-    // active style onto it so the cluster looks like its parent. Styles are
-    // per network in Cytoscape Web, so this is a snapshot: later edits to
-    // either network's style do not reach the other.
-    const sourceStyle = visualStyleApi.getVisualStyle(selectedResult.networkId)
-    if (sourceStyle.success) {
-      const sourceStyles = visualStyleApi.getStyles(selectedResult.networkId)
-      const styleName = sourceStyles.success
-        ? sourceStyles.data.styles.find((s) => s.active)?.name
-        : undefined
-      const applied = visualStyleApi.applyVisualStyle(
-        clusterNetworkId,
-        sourceStyle.data.visualStyle,
-        styleName ? { name: styleName } : undefined,
-      )
-      if (!applied.success) {
-        console.warn('Failed to apply the source style to the cluster network:', applied.error.message)
-      }
-    } else {
-      console.warn('Failed to read the source network style:', sourceStyle.error.message)
-    }
+    matchSourceStyle(visualStyleApi, selectedResult.networkId, clusterNetworkId)
 
     // Prefer the layout cached from the cluster thumbnail over the source
     // network's coordinates, so the new network opens laid out as the cluster
